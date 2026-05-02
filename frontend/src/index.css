@@ -1,0 +1,101 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  @apply bg-slate-100 text-slate-900 antialiased;
+}
+
+#root {
+  @apply min-h-screen;
+}
+
+.gov-strip {
+  @apply h-1.5 bg-gradient-to-r from-amber-500 via-amber-400 to-amber-500;
+}
+
+.gov-panel {
+  @apply rounded-2xl border border-sky-100 bg-white shadow-sm;
+}
+
+.gov-primary-btn {
+  @apply inline-flex items-center justify-center rounded-lg bg-sky-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-amber-500 hover:text-slate-900;
+}
+
+.gov-secondary-btn {
+  @apply inline-flex items-center justify-center rounded-lg border border-sky-100 bg-white px-4 py-2.5 text-sm font-medium text-sky-900 transition hover:bg-sky-50;
+}
+
+.gov-nav-btn {
+  @apply inline-flex items-center justify-center rounded-md px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100;
+}
+
+.gov-nav-btn-dark {
+  @apply inline-flex items-center justify-center rounded-md px-3 py-2 text-sm font-medium text-sky-50 transition hover:bg-sky-800/60;
+}
+
+.gov-nav-btn-light {
+  @apply inline-flex items-center justify-center rounded-md border border-transparent px-3 py-2 text-sm font-medium text-sky-800 transition hover:border-sky-100 hover:bg-sky-50 hover:text-amber-600;
+}
+
+.gov-pop-card {
+  @apply transition-all duration-300 hover:-translate-y-1.5 hover:shadow-lg;
+}
+
+.logo-crop {
+  @apply overflow-hidden bg-white;
+}
+
+.gov-icon-circle {
+  @apply flex h-16 w-16 items-center justify-center rounded-[1.35rem] bg-gradient-to-br from-amber-300 via-amber-400 to-amber-500 text-sky-950 shadow-md ring-1 ring-white/35;
+}
+
+.gov-icon-circle svg {
+  @apply h-8 w-8;
+}
+
+.gov-ref-card {
+  @apply min-h-[290px] sm:min-h-[320px];
+}
+
+.gov-page-title {
+  @apply text-2xl font-semibold text-sky-900;
+}
+
+.gov-page-description {
+  @apply mt-1 text-sm text-slate-600;
+}
+
+.gov-link {
+  @apply font-medium text-sky-700 transition hover:text-amber-600;
+}
+
+.gov-surface-card {
+  @apply rounded-2xl border border-sky-100 bg-white p-6 shadow-sm;
+}
+
+.gov-info-note {
+  @apply rounded-md border border-sky-100 bg-sky-50 p-3 text-sm text-sky-800;
+}
+
+.gov-warn-note {
+  @apply rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800;
+}
+
+.gov-table-wrap {
+  @apply overflow-x-auto rounded-xl border border-sky-100 bg-white shadow-sm;
+}
+
+.gov-table-head {
+  @apply bg-sky-50 text-left text-sky-900;
+}
+
+@media (max-width: 640px) {
+  .gov-icon-circle {
+    @apply h-14 w-14 text-2xl;
+  }
+
+  .gov-ref-card {
+    @apply min-h-[auto];
+  }
+}
