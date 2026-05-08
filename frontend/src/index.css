@@ -90,7 +90,7 @@ body {
   @apply bg-sky-50 text-left text-sky-900;
 }
 
-@media (max-width: 640px) {
+@media (width <= 640px) {
   .gov-icon-circle {
     @apply h-14 w-14 text-2xl;
   }

@@ -36,7 +36,10 @@ export const complaintApi = {
     return response.data?.data ?? response.data;
   },
   updateComplaintStatus: async (payload) => {
-    const response = await apiClient.patch('/complaints/status', payload);
+    const isFormData = payload instanceof FormData;
+    const response = await apiClient.patch('/complaints/status', payload, isFormData
+      ? { headers: { 'Content-Type': 'multipart/form-data' } }
+      : undefined);
     return response.data?.data ?? response.data;
   },
   submitFeedback: async (payload) => {

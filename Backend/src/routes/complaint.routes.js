@@ -21,7 +21,7 @@ router.get('/my', authenticate, getMyComplaints);
 router.get('/assigned', authenticate, getAssignedComplaints);
 router.get('/stats', authenticate, getComplaintStats);
 router.post('/assign', authenticate, assignComplaint);
-router.patch('/status', authenticate, updateComplaintStatus);
+router.patch('/status', authenticate, multer.single('resolutionImage'), updateComplaintStatus);
 
 // Generic routes (must be last)
 router.get('/', authenticate, getAllComplaints);

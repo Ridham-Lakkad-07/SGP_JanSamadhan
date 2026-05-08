@@ -21,7 +21,11 @@ const __dirname = path.dirname(__filename);
 const uploadsDir = path.resolve(__dirname, '..', 'uploads');
 
 app.use(cors({ origin: env.clientOrigin, credentials: true }));
-app.use(helmet());
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+  })
+);
 app.use(compression());
 app.use(morgan('dev'));
 app.use(express.json({ limit: '2mb' }));

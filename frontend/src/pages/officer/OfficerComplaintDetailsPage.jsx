@@ -5,8 +5,11 @@ import { Spinner } from '../../components/common/Spinner';
 import { Button } from '../../components/common/Button';
 import { ImagePreviewModal } from '../../components/common/ImagePreviewModal';
 import { StatusTimeline } from '../../components/common/StatusTimeline';
+import { TextArea } from '../../components/common/TextArea';
 import { complaintApi } from '../../services/api/complaintApi';
 import { ROUTES } from '../../constants/routes';
+import { formatCategoryLabel } from '../../constants/serviceOptions';
+import { resolveAssetUrl } from '../../utils/assetUrl';
 
 const WORKFLOW_ORDER = ['pending', 'accepted', 'assigned', 'in-progress', 'resolved'];
 
@@ -16,16 +19,6 @@ const workflowLabels = {
   assigned: 'Assigned to Officer',
   'in-progress': 'Work In Progress',
   resolved: 'Resolved',
-};
-
-const getApiOrigin = () => {
-  const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || '/api';
-
-  try {
-    return new URL(apiBaseUrl, window.location.origin).origin;
-  } catch {
-    return window.location.origin;
-  }
 };
 
 const formatDateTime = (value) => {
@@ -62,8 +55,12 @@ export function OfficerComplaintDetailsPage() {
   const navigate = useNavigate();
   const [complaint, setComplaint] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isSavingStatus, setIsSavingStatus] = useState(false);
   const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
   const [selectedImage, setSelectedImage] = useState(null);
+  const [resolutionNote, setResolutionNote] = useState('');
+  const [resolutionImage, setResolutionImage] = useState(null);
 
   useEffect(() => {
     const fetchComplaint = async () => {
@@ -71,7 +68,9 @@ export function OfficerComplaintDetailsPage() {
         setError('');
         setIsLoading(true);
         const response = await complaintApi.getComplaintById(encodeURIComponent(complaintId));
-        setComplaint(response?.complaint ?? null);
+        const item = response?.complaint ?? null;
+        setComplaint(item);
+        setResolutionNote(item?.resolutionNote || '');
       } catch (e) {
         setError(e?.message || 'Unable to load complaint details');
       } finally {
@@ -89,14 +88,62 @@ export function OfficerComplaintDetailsPage() {
     return buildTimelineSteps(complaint.status, complaint.createdAt, complaint.updatedAt);
   }, [complaint]);
 
-  const resolveImageUrl = (imageUrl) => {
-    if (!imageUrl) return null;
-    if (/^https?:\/\//i.test(imageUrl)) return imageUrl;
-    if (imageUrl.startsWith('/')) {
-      return `${getApiOrigin()}${imageUrl}`;
+  const resolveImageUrl = resolveAssetUrl;
+
+  const refreshComplaint = async () => {
+    const response = await complaintApi.getComplaintById(encodeURIComponent(complaintId));
+    const item = response?.complaint ?? null;
+    setComplaint(item);
+    setResolutionNote(item?.resolutionNote || '');
+  };
+
+  const handleStartTask = async () => {
+    try {
+      setIsSavingStatus(true);
+      setError('');
+      setMessage('');
+      await complaintApi.updateComplaintStatus({
+        complaintId: complaint.referenceId || complaint.id,
+        status: 'in-progress',
+      });
+      setMessage('Complaint moved to in progress.');
+      await refreshComplaint();
+    } catch (err) {
+      setError(err?.message || 'Failed to start complaint work.');
+    } finally {
+      setIsSavingStatus(false);
+    }
+  };
+
+  const handleResolve = async (event) => {
+    event.preventDefault();
+
+    if (!resolutionNote.trim()) {
+      setError('Resolution note is required.');
+      return;
     }
 
-    return `${getApiOrigin()}/${imageUrl.replace(/^\/+/, '')}`;
+    const payload = new FormData();
+    payload.append('complaintId', complaint.referenceId || complaint.id);
+    payload.append('status', 'resolved');
+    payload.append('resolutionNote', resolutionNote.trim());
+    if (resolutionImage) {
+      payload.append('resolutionImage', resolutionImage);
+    }
+
+    try {
+      setIsSavingStatus(true);
+      setError('');
+      setMessage('');
+      await complaintApi.updateComplaintStatus(payload);
+      setMessage('Complaint marked as resolved.');
+      setResolutionImage(null);
+      await refreshComplaint();
+    } catch (err) {
+      setError(err?.message || 'Failed to resolve complaint.');
+    } finally {
+      setIsSavingStatus(false);
+    }
   };
 
   return (
@@ -114,13 +161,16 @@ export function OfficerComplaintDetailsPage() {
           <div className="flex justify-center py-10">
             <Spinner />
           </div>
-        ) : error ? (
+        ) : error && !complaint ? (
           <p className="text-sm text-red-600">{error}</p>
         ) : !complaint ? (
           <p className="text-sm text-slate-600">Complaint not found.</p>
         ) : (
           <div className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
             <div className="space-y-5">
+              {message ? <p className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{message}</p> : null}
+              {error ? <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p> : null}
+
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
                   <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Citizen</p>
@@ -145,7 +195,7 @@ export function OfficerComplaintDetailsPage() {
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="rounded-xl border border-slate-200 p-4">
                   <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Category</p>
-                  <p className="mt-1 text-sm text-slate-900">{complaint.category || '-'}</p>
+                  <p className="mt-1 text-sm text-slate-900">{formatCategoryLabel(complaint.category)}</p>
                 </div>
                 <div className="rounded-xl border border-slate-200 p-4">
                   <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Priority</p>
@@ -196,6 +246,74 @@ export function OfficerComplaintDetailsPage() {
                   <StatusTimeline steps={steps} />
                 </div>
               </div>
+
+              {complaint.status !== 'resolved' && complaint.status !== 'rejected' ? (
+                <div className="rounded-xl border border-slate-200 p-4">
+                  <p className="text-sm font-semibold text-slate-900">Officer Action</p>
+                  {complaint.status === 'assigned' ? (
+                    <div className="mt-4">
+                      <Button onClick={handleStartTask} isLoading={isSavingStatus}>
+                        Start Task
+                      </Button>
+                    </div>
+                  ) : null}
+
+                  {complaint.status === 'in-progress' ? (
+                    <form onSubmit={handleResolve} className="mt-4 space-y-4">
+                      <div>
+                        <label className="text-sm font-medium text-slate-700" htmlFor="resolutionNote">
+                          Resolution Note
+                        </label>
+                        <TextArea
+                          id="resolutionNote"
+                          rows={5}
+                          value={resolutionNote}
+                          onChange={(event) => setResolutionNote(event.target.value)}
+                          placeholder="Describe the field work completed and final resolution."
+                          className="mt-1"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-sm font-medium text-slate-700" htmlFor="resolutionImage">
+                          Resolution Proof Image
+                        </label>
+                        <input
+                          id="resolutionImage"
+                          type="file"
+                          accept="image/png,image/jpeg"
+                          onChange={(event) => setResolutionImage(event.target.files?.[0] || null)}
+                          className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700"
+                        />
+                      </div>
+                      <Button type="submit" isLoading={isSavingStatus}>
+                        Mark Resolved
+                      </Button>
+                    </form>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {complaint.resolutionNote || complaint.resolutionImageUrl ? (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+                  <p className="text-sm font-semibold text-emerald-900">Resolution Details</p>
+                  {complaint.resolutionNote ? (
+                    <p className="mt-2 whitespace-pre-line text-sm leading-6 text-emerald-900">{complaint.resolutionNote}</p>
+                  ) : null}
+                  {complaint.resolutionImageUrl ? (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedImage(resolveImageUrl(complaint.resolutionImageUrl))}
+                      className="mt-3 overflow-hidden rounded-lg border border-emerald-200 bg-white"
+                    >
+                      <img
+                        src={resolveImageUrl(complaint.resolutionImageUrl)}
+                        alt="Resolution proof"
+                        className="h-44 w-full object-cover"
+                      />
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
 
             <div className="space-y-4">

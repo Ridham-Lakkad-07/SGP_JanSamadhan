@@ -17,6 +17,10 @@ const buildProfilePayload = (user) => ({
   category: user.category,
 });
 
+const normalizeRole = (role) => String(role || '').trim().toLowerCase();
+const isAdminRole = (role) => normalizeRole(role) === 'admin';
+const isOfficerRole = (role) => ['fieldworker', 'officer'].includes(normalizeRole(role));
+
 export async function getMyProfile(req, res) {
   try {
     const user = await User.findByPk(req.user?.id, {
@@ -68,7 +72,7 @@ export async function updateMyProfile(req, res) {
 
 export async function getOfficers(req, res) {
   try {
-    if (!req.user || !['Admin', 'FieldWorker'].includes(req.user.role)) {
+    if (!req.user || (!isAdminRole(req.user.role) && !isOfficerRole(req.user.role))) {
       return sendError(res, 'Forbidden', 403);
     }
 
@@ -87,7 +91,7 @@ export async function getOfficers(req, res) {
 
 export async function getOfficerFields(req, res) {
   try {
-    if (!req.user || !['Admin', 'FieldWorker'].includes(req.user.role)) {
+    if (!req.user || (!isAdminRole(req.user.role) && !isOfficerRole(req.user.role))) {
       return sendError(res, 'Forbidden', 403);
     }
 
@@ -110,7 +114,7 @@ export async function getOfficerFields(req, res) {
 
 export async function getScopedUsers(req, res) {
   try {
-    if (!req.user || req.user.role !== 'FieldWorker') {
+    if (!req.user || !isOfficerRole(req.user.role)) {
       return sendError(res, 'Forbidden', 403);
     }
 
@@ -139,7 +143,7 @@ export async function getScopedUsers(req, res) {
 
 export async function inviteOfficer(req, res) {
   try {
-    if (req.user?.role !== 'Admin') {
+    if (!isAdminRole(req.user?.role)) {
       return sendError(res, 'Only admin can invite officers', 403);
     }
 
@@ -159,6 +163,7 @@ export async function inviteOfficer(req, res) {
       existingOfficer.name = String(name).trim();
       existingOfficer.field = String(field).trim();
       existingOfficer.area = String(area).trim();
+      existingOfficer.category = String(field).trim();
       await existingOfficer.save();
 
       return sendSuccess(
@@ -189,6 +194,7 @@ export async function inviteOfficer(req, res) {
       email: normalizedEmail,
       field: String(field).trim(),
       area: String(area).trim(),
+      category: String(field).trim(),
       token_hash: tokenHash,
       expires_at: expiresAt,
       is_consumed: false,

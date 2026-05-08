@@ -42,9 +42,9 @@ export const env = {
     name: process.env.DEFAULT_OFFICER_NAME || 'System Officer',
     email: process.env.DEFAULT_OFFICER_EMAIL || '',
     password: process.env.DEFAULT_OFFICER_PASSWORD || '',
-    field: process.env.DEFAULT_OFFICER_FIELD || 'Public Works',
-    area: process.env.DEFAULT_OFFICER_AREA || 'Central Zone',
-    category: process.env.DEFAULT_OFFICER_CATEGORY || 'public-safety',
+    field: process.env.DEFAULT_OFFICER_FIELD || '',
+    area: process.env.DEFAULT_OFFICER_AREA || '',
+    category: process.env.DEFAULT_OFFICER_CATEGORY || '',
   },
   defaultCitizen: {
     name: process.env.DEFAULT_CITIZEN_NAME || 'Default Citizen',

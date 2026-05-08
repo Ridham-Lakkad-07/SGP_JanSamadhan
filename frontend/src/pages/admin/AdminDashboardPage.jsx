@@ -7,6 +7,7 @@ import { userApi } from '../../services/api/userApi';
 import { SelectInput } from '../../components/common/SelectInput';
 import { TextInput } from '../../components/common/TextInput';
 import { Spinner } from '../../components/common/Spinner';
+import { formatCategoryLabel } from '../../constants/serviceOptions';
 
 export function AdminDashboardPage() {
   const [isLoading, setIsLoading] = useState(true);
@@ -72,7 +73,9 @@ export function AdminDashboardPage() {
       } catch (err) {
         if (!mounted) return;
         setItems([]);
-        setError(err?.message || 'Failed to load complaints.');
+        setError(err?.message === 'Forbidden'
+          ? 'Your current session does not have admin permission. Please log out and sign in with an admin account.'
+          : err?.message || 'Failed to load complaints.');
       } finally {
         if (mounted) setTableLoading(false);
       }
@@ -150,8 +153,10 @@ export function AdminDashboardPage() {
                   <th className="px-4 py-3">Reference ID</th>
                   <th className="px-4 py-3">Citizen</th>
                   <th className="px-4 py-3">Category</th>
+                  <th className="px-4 py-3">Area</th>
                   <th className="px-4 py-3">Location</th>
                   <th className="px-4 py-3">Description</th>
+                  <th className="px-4 py-3">Resolution</th>
                   <th className="px-4 py-3">Status</th>
                   <th className="px-4 py-3">Progress</th>
                   <th className="px-4 py-3">Officer</th>
@@ -162,9 +167,13 @@ export function AdminDashboardPage() {
                   <tr key={item.id} className="border-t border-slate-200">
                     <td className="px-4 py-3 font-medium">{item.referenceId || item.id}</td>
                     <td className="px-4 py-3">{item.citizen || '-'}</td>
-                    <td className="px-4 py-3">{item.category || '-'}</td>
+                    <td className="px-4 py-3">{formatCategoryLabel(item.category)}</td>
+                    <td className="px-4 py-3">{item.area || '-'}</td>
                     <td className="px-4 py-3">{item.location || '-'}</td>
                     <td className="px-4 py-3 max-w-xs truncate" title={item.description || ''}>{item.description || '-'}</td>
+                    <td className="px-4 py-3 max-w-xs truncate" title={item.resolutionNote || ''}>
+                      {item.resolutionNote || '-'}
+                    </td>
                     <td className="px-4 py-3 capitalize">{item.status || '-'}</td>
                     <td className="px-4 py-3">{item.progress?.percent ?? 0}%</td>
                     <td className="px-4 py-3">{item.assignedOfficer?.name || 'Not Assigned'}</td>

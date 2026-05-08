@@ -7,36 +7,7 @@ import { SelectInput } from '../../components/common/SelectInput';
 import { Button } from '../../components/common/Button';
 import { userApi } from '../../services/api/userApi';
 import { Spinner } from '../../components/common/Spinner';
-
-const DEPARTMENTS = [
-  'Water Supply',
-  'Electricity',
-  'Road Maintenance',
-  'Sanitation',
-  'Public Safety',
-  'Health',
-  'Education',
-  'Transport',
-  'Waste Management',
-  'Parks and Recreation',
-  'Town Planning',
-  'Housing',
-  'Fire and Emergency',
-  'Public Works',
-  'Revenue',
-];
-
-const AREAS = [
-  'Central Zone',
-  'North Zone',
-  'South Zone',
-  'East Zone',
-  'West Zone',
-  'North-East Zone',
-  'North-West Zone',
-  'South-East Zone',
-  'South-West Zone',
-];
+import { COMPLAINT_CATEGORIES, SERVICE_AREAS, formatCategoryLabel } from '../../constants/serviceOptions';
 
 export function ManageOfficersPage() {
   const [officers, setOfficers] = useState([]);
@@ -77,7 +48,7 @@ export function ManageOfficersPage() {
 
   const filteredOfficers = selectedDepartmentFilter === 'all'
     ? officers
-    : officers.filter((officer) => officer.field === selectedDepartmentFilter);
+    : officers.filter((officer) => (officer.category || officer.field) === selectedDepartmentFilter);
 
   const onSubmit = async (values) => {
     setMessage('');
@@ -115,7 +86,7 @@ export function ManageOfficersPage() {
               defaultValue=""
             >
               <option value="" disabled>Select department/category</option>
-              {DEPARTMENTS.map((dept) => (
+              {COMPLAINT_CATEGORIES.map((dept) => (
                 <option key={dept} value={dept}>
                   {dept}
                 </option>
@@ -128,7 +99,7 @@ export function ManageOfficersPage() {
               defaultValue=""
             >
               <option value="" disabled>Select area</option>
-              {AREAS.map((area) => (
+              {SERVICE_AREAS.map((area) => (
                 <option key={area} value={area}>
                   {area}
                 </option>
@@ -170,7 +141,7 @@ export function ManageOfficersPage() {
           <div className="w-full sm:w-72">
             <SelectInput value={selectedDepartmentFilter} onChange={(event) => setSelectedDepartmentFilter(event.target.value)}>
               <option value="all">All departments</option>
-              {DEPARTMENTS.map((dept) => (
+              {COMPLAINT_CATEGORIES.map((dept) => (
                 <option key={dept} value={dept}>
                   {dept}
                 </option>
@@ -202,9 +173,9 @@ export function ManageOfficersPage() {
                   <td className="px-4 py-3">{officer.name}</td>
                   <td className="px-4 py-3">{officer.email || '-'}</td>
                   <td className="px-4 py-3">{officer.phone || '-'}</td>
-                  <td className="px-4 py-3">{officer.field || '-'}</td>
-                  <td className="px-4 py-3">{officer.area || '-'}</td>
-                  <td className="px-4 py-3">{officer.category || '-'}</td>
+                  <td className="px-4 py-3">{formatCategoryLabel(officer.field, 'All departments')}</td>
+                  <td className="px-4 py-3">{officer.area || 'All areas'}</td>
+                  <td className="px-4 py-3">{formatCategoryLabel(officer.category || officer.field, 'All categories')}</td>
                 </tr>
               ))}
             </tbody>

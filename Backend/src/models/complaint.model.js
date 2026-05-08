@@ -53,6 +53,14 @@ export const Complaint = sequelize.define('Complaint', {
     type: DataTypes.TEXT,
     allowNull: true,
   },
+  resolutionNote: {
+    type: DataTypes.TEXT,
+    allowNull: true,
+  },
+  resolutionImageUrl: {
+    type: DataTypes.STRING,
+    allowNull: true,
+  },
   assignedOfficerId: {
     type: DataTypes.INTEGER,
     allowNull: true, // Null until assigned

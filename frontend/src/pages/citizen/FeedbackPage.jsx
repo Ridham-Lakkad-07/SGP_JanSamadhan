@@ -1,14 +1,21 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { PageContainer } from '../../components/common/PageContainer';
 import { FormField } from '../../components/common/FormField';
 import { TextInput } from '../../components/common/TextInput';
 import { Button } from '../../components/common/Button';
+import { Spinner } from '../../components/common/Spinner';
+import { ImagePreviewModal } from '../../components/common/ImagePreviewModal';
 import { complaintApi } from '../../services/api/complaintApi';
+import { resolveAssetUrl } from '../../utils/assetUrl';
 
 export function FeedbackPage() {
   const [message, setMessage] = useState('');
   const [submitError, setSubmitError] = useState('');
+  const [complaints, setComplaints] = useState([]);
+  const [isLoadingComplaints, setIsLoadingComplaints] = useState(true);
+  const [complaintsError, setComplaintsError] = useState('');
+  const [selectedImage, setSelectedImage] = useState(null);
   const {
     register,
     handleSubmit,
@@ -23,6 +30,36 @@ export function FeedbackPage() {
     },
   });
   const selectedRating = watch('rating');
+
+  useEffect(() => {
+    let mounted = true;
+    const loadComplaints = async () => {
+      try {
+        setComplaintsError('');
+        const response = await complaintApi.getMyComplaints();
+        if (!mounted) return;
+        setComplaints(response?.items ?? []);
+      } catch (err) {
+        if (mounted) {
+          setComplaintsError(err?.message || 'Failed to load resolved complaints.');
+        }
+      } finally {
+        if (mounted) {
+          setIsLoadingComplaints(false);
+        }
+      }
+    };
+
+    loadComplaints();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const resolvedComplaints = useMemo(
+    () => complaints.filter((complaint) => complaint.status === 'resolved'),
+    [complaints]
+  );
 
   const onSubmit = async (values) => {
     try {
@@ -48,6 +85,37 @@ export function FeedbackPage() {
           </ul>
           <div className="mt-5 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
             Current Rating: <span className="font-semibold">{selectedRating}/5</span>
+          </div>
+
+          <div className="mt-5 rounded-lg border border-slate-200 bg-white p-3">
+            <p className="text-sm font-semibold text-slate-900">Resolved Complaints</p>
+            {isLoadingComplaints ? (
+              <div className="flex justify-center py-4">
+                <Spinner size="sm" />
+              </div>
+            ) : complaintsError ? (
+              <p className="mt-2 text-sm text-red-600">{complaintsError}</p>
+            ) : resolvedComplaints.length === 0 ? (
+              <p className="mt-2 text-sm text-slate-600">No resolved complaints are ready for feedback.</p>
+            ) : (
+              <div className="mt-3 space-y-3">
+                {resolvedComplaints.map((complaint) => (
+                  <article key={complaint.id} className="rounded-md border border-emerald-100 bg-emerald-50 p-3 text-sm">
+                    <p className="font-semibold text-emerald-900">{complaint.referenceId || complaint.id}</p>
+                    <p className="mt-1 text-emerald-900">{complaint.resolutionNote || 'Resolution note not provided.'}</p>
+                    {complaint.resolutionImageUrl ? (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedImage(resolveAssetUrl(complaint.resolutionImageUrl))}
+                        className="mt-2 text-xs font-semibold text-sky-700 hover:text-sky-900"
+                      >
+                        View resolution proof
+                      </button>
+                    ) : null}
+                  </article>
+                ))}
+              </div>
+            )}
           </div>
         </aside>
 
@@ -102,6 +170,12 @@ export function FeedbackPage() {
           </Button>
         </form>
       </div>
+
+      <ImagePreviewModal
+        imageUrl={selectedImage}
+        altText="Resolution proof"
+        onClose={() => setSelectedImage(null)}
+      />
     </PageContainer>
   );
 }

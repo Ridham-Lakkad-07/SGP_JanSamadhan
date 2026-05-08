@@ -8,6 +8,7 @@ import { userApi } from '../../services/api/userApi';
 import { Button } from '../../components/common/Button';
 import { complaintApi } from '../../services/api/complaintApi';
 import { Spinner } from '../../components/common/Spinner';
+import { formatCategoryLabel } from '../../constants/serviceOptions';
 
 export function AssignComplaintPage() {
   const [message, setMessage] = useState('');
@@ -69,7 +70,7 @@ export function AssignComplaintPage() {
             <option value="">Select officer</option>
             {officers.map((officer) => (
               <option key={officer.id} value={officer.id}>
-                {officer.name} ({officer.field || 'General'}) - {officer.email || officer.phone || 'No contact'}
+                {officer.name} ({formatCategoryLabel(officer.category || officer.field, 'All categories')}) - {officer.area || 'All areas'} - {officer.email || officer.phone || 'No contact'}
               </option>
             ))}
           </SelectInput>
@@ -98,6 +99,7 @@ export function AssignComplaintPage() {
                 <th className="px-4 py-3">Email</th>
                 <th className="px-4 py-3">Phone</th>
                 <th className="px-4 py-3">Field</th>
+                <th className="px-4 py-3">Area</th>
               </tr>
             </thead>
             <tbody>
@@ -106,7 +108,8 @@ export function AssignComplaintPage() {
                   <td className="px-4 py-3">{officer.name}</td>
                   <td className="px-4 py-3">{officer.email || '-'}</td>
                   <td className="px-4 py-3">{officer.phone || '-'}</td>
-                  <td className="px-4 py-3">{officer.field || '-'}</td>
+                  <td className="px-4 py-3">{formatCategoryLabel(officer.category || officer.field, 'All categories')}</td>
+                  <td className="px-4 py-3">{officer.area || 'All areas'}</td>
                 </tr>
               ))}
             </tbody>

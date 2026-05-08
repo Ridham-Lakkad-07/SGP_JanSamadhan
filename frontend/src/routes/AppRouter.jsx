@@ -19,7 +19,9 @@ import { ManageOfficersPage } from '../pages/admin/ManageOfficersPage';
 import { OfficerLoginPage } from '../pages/officer/OfficerLoginPage';
 import { OfficerRegisterPage } from '../pages/officer/OfficerRegisterPage';
 import { OfficerDashboardPage } from '../pages/officer/OfficerDashboardPage';
+import { OfficerComplaintsPage } from '../pages/officer/OfficerComplaintsPage';
 import { OfficerComplaintDetailsPage } from '../pages/officer/OfficerComplaintDetailsPage';
+import { OfficerProfilePage } from '../pages/officer/OfficerProfilePage';
 import { LandingPage } from '../pages/public/LandingPage';
 import { ROUTES } from '../constants/routes';
 
@@ -63,6 +65,14 @@ export function AppRouter() {
           element={
             <DashboardLayout>
               <TrackComplaintPage />
+            </DashboardLayout>
+          }
+        />
+        <Route
+          path={ROUTES.CITIZEN_COMPLAINT_DETAILS}
+          element={
+            <DashboardLayout>
+              <ComplaintTrackingPage />
             </DashboardLayout>
           }
         />
@@ -122,11 +132,19 @@ export function AppRouter() {
       <Route element={<ProtectedRoute allowedRole="officer" />}>
         <Route
           path={ROUTES.OFFICER_DASHBOARD}
-            element={<OfficerDashboardPage />}
+          element={<DashboardLayout><OfficerDashboardPage /></DashboardLayout>}
+        />
+        <Route
+          path={ROUTES.OFFICER_COMPLAINTS}
+          element={<DashboardLayout><OfficerComplaintsPage /></DashboardLayout>}
         />
         <Route
           path={ROUTES.OFFICER_COMPLAINT_DETAILS}
-          element={<OfficerComplaintDetailsPage />}
+          element={<DashboardLayout><OfficerComplaintDetailsPage /></DashboardLayout>}
+        />
+        <Route
+          path={ROUTES.OFFICER_PROFILE}
+          element={<DashboardLayout><OfficerProfilePage /></DashboardLayout>}
         />
       </Route>
 

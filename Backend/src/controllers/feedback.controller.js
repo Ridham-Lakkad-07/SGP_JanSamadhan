@@ -4,7 +4,7 @@ import { sendError, sendSuccess } from '../utils/apiResponse.js';
 
 export async function submitFeedback(req, res) {
   try {
-    if (req.user?.role !== 'Citizen') {
+    if (String(req.user?.role || '').trim().toLowerCase() !== 'citizen') {
       return sendError(res, 'Only citizens can submit feedback', 403);
     }
 

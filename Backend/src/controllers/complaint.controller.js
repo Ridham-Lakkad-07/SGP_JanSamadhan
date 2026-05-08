@@ -2,10 +2,12 @@ import { Complaint } from '../models/complaint.model.js';
 import { User } from '../models/user.model.js';
 import { Op, fn, col } from 'sequelize';
 import {
+  sendAdminNewComplaintEmail,
   sendComplaintRegistrationEmail,
   sendComplaintStatusUpdateEmail,
   sendMailSafe,
 } from '../services/email.service.js';
+import { env } from '../config/env.js';
 import { sendSuccess, sendError } from '../utils/apiResponse.js';
 
 const ALLOWED_STATUSES = new Set([
@@ -18,6 +20,34 @@ const ALLOWED_STATUSES = new Set([
 ]);
 
 const WORKFLOW_ORDER = ['pending', 'accepted', 'assigned', 'in-progress', 'resolved'];
+
+const LEGACY_CATEGORY_LABELS = {
+  'water-supply': 'Water Supply',
+  electricity: 'Electricity',
+  'road-maintenance': 'Road Maintenance',
+  sanitation: 'Sanitation',
+  'public-safety': 'Public Safety',
+};
+
+const normalizeComparableCategory = (value) => {
+  const normalized = String(value || '').trim();
+  return (LEGACY_CATEGORY_LABELS[normalized] || normalized).toLowerCase();
+};
+
+const formatCategoryLabel = (value) => {
+  const normalized = String(value || '').trim();
+  return LEGACY_CATEGORY_LABELS[normalized] || normalized;
+};
+
+const normalizeRole = (role) => String(role || '').trim().toLowerCase();
+const isAdminRole = (role) => normalizeRole(role) === 'admin';
+const isCitizenRole = (role) => normalizeRole(role) === 'citizen';
+const isOfficerRole = (role) => ['fieldworker', 'officer'].includes(normalizeRole(role));
+const isDefaultOfficer = (officer) => {
+  const defaultEmail = String(env.defaultOfficer.email || '').trim().toLowerCase();
+  const officerEmail = String(officer?.email || '').trim().toLowerCase();
+  return Boolean(defaultEmail && officerEmail && defaultEmail === officerEmail);
+};
 
 const buildComplaintReferenceId = (complaint) => {
   const numericId = Number(complaint?.id);
@@ -69,12 +99,22 @@ const buildProgressPayload = (status) => {
   };
 };
 
+const getDisplayStatus = (complaint) => {
+  if (complaint?.resolutionNote || complaint?.resolutionImageUrl) {
+    return 'resolved';
+  }
+
+  return complaint?.status || 'pending';
+};
+
 const formatComplaintPayload = (complaint, { citizen = null, assignedOfficer = null, feedback = null } = {}) => ({
   ...complaint.toJSON(),
   referenceId: buildComplaintReferenceId(complaint),
-  progress: buildProgressPayload(complaint.status),
+  status: getDisplayStatus(complaint),
+  progress: buildProgressPayload(getDisplayStatus(complaint)),
   citizen: citizen?.name || '-',
   citizenEmail: citizen?.email || null,
+  citizenPhone: citizen?.phone || null,
   assignedOfficer: assignedOfficer
     ? {
         id: assignedOfficer.id,
@@ -144,17 +184,44 @@ export async function createComplaint(req, res) {
       status: 'pending',
     });
 
-    // Fetch user details
     const user = await User.findByPk(userId);
+    const complaintReference = buildComplaintReferenceId(complaint) || complaint.id;
+    const complaintDate = complaint.createdAt ? complaint.createdAt.toLocaleString() : new Date().toLocaleString();
+
     if (user?.email) {
-      const complaintDate = complaint.createdAt ? complaint.createdAt.toLocaleString() : new Date().toLocaleString();
       await sendComplaintRegistrationEmail({
         to: user.email,
         name: user.name || 'Citizen',
-        complaintId: buildComplaintReferenceId(complaint) || complaint.id,
+        complaintId: complaintReference,
         complaintDate,
       });
     }
+
+    const admins = await User.findAll({
+      where: { role: 'Admin' },
+      attributes: ['id', 'name', 'email'],
+    });
+
+    await Promise.all(
+      admins
+        .filter((admin) => Boolean(admin.email))
+        .map((admin) =>
+          sendAdminNewComplaintEmail({
+            to: admin.email,
+            adminName: admin.name,
+            citizenName: user?.name || 'Citizen',
+            citizenEmail: user?.email || null,
+            citizenPhone: user?.phone || null,
+            complaintId: complaintReference,
+            complaintDate,
+            category: formatCategoryLabel(category),
+            area,
+            priority,
+            location,
+          })
+        )
+    );
+
     return sendSuccess(res, 'Complaint registered successfully', {
       complaint: formatComplaintPayload(complaint, { citizen: user }),
     });
@@ -196,7 +263,7 @@ export async function getMyComplaints(req, res) {
 
 export async function getAllComplaints(req, res) {
   try {
-    if (req.user?.role !== 'Admin') {
+    if (!isAdminRole(req.user?.role)) {
       return sendError(res, 'Forbidden', 403);
     }
 
@@ -299,7 +366,7 @@ export async function getAllComplaints(req, res) {
 
 export async function getComplaintStats(req, res) {
   try {
-    if (req.user?.role !== 'Admin') {
+    if (!isAdminRole(req.user?.role)) {
       return sendError(res, 'Forbidden', 403);
     }
 
@@ -346,16 +413,16 @@ export async function getComplaintById(req, res) {
     const userRole = req.user?.role;
     const userId = Number(req.user?.id);
 
-    const isAdmin = userRole === 'Admin';
-    const isCitizenOwner = userRole === 'Citizen' && Number(complaint.userId) === userId;
-    const isAssignedOfficer = userRole === 'FieldWorker'
+    const isAdmin = isAdminRole(userRole);
+    const isCitizenOwner = isCitizenRole(userRole) && Number(complaint.userId) === userId;
+    const isAssignedOfficer = isOfficerRole(userRole)
       && Number(complaint.assignedOfficerId) === userId;
 
     if (!isAdmin && !isCitizenOwner && !isAssignedOfficer) {
       return sendError(res, 'Forbidden', 403);
     }
 
-    const citizen = await User.findByPk(complaint.userId, { attributes: ['id', 'name', 'email'] });
+    const citizen = await User.findByPk(complaint.userId, { attributes: ['id', 'name', 'email', 'phone'] });
     const officer = complaint.assignedOfficerId
       ? await User.findByPk(complaint.assignedOfficerId, { attributes: ['id', 'name', 'email', 'phone', 'field'] })
       : null;
@@ -373,7 +440,7 @@ export async function getComplaintById(req, res) {
 
 export async function getAssignedComplaints(req, res) {
   try {
-    if (!req.user || !['Admin', 'FieldWorker'].includes(req.user.role)) {
+    if (!req.user || (!isAdminRole(req.user.role) && !isOfficerRole(req.user.role))) {
       return sendError(res, 'Forbidden', 403);
     }
 
@@ -382,7 +449,7 @@ export async function getAssignedComplaints(req, res) {
       return sendError(res, 'Unauthorized', 401);
     }
 
-    const where = req.user.role === 'Admin'
+    const where = isAdminRole(req.user.role)
       ? {}
       : { assignedOfficerId: officerId };
 
@@ -431,7 +498,7 @@ export async function getAssignedComplaints(req, res) {
 
 export async function assignComplaint(req, res) {
   try {
-    if (req.user?.role !== 'Admin') {
+    if (!isAdminRole(req.user?.role)) {
       return sendError(res, 'Only admin can assign complaints', 403);
     }
 
@@ -450,20 +517,23 @@ export async function assignComplaint(req, res) {
       return sendError(res, 'Officer not found', 404);
     }
 
-    if (
-      officer.area &&
-      complaint.area &&
-      String(officer.area).trim().toLowerCase() !== String(complaint.area).trim().toLowerCase()
-    ) {
-      return sendError(res, 'Officer area does not match complaint area', 400);
-    }
+    if (!isDefaultOfficer(officer)) {
+      if (
+        officer.area &&
+        complaint.area &&
+        String(officer.area).trim().toLowerCase() !== String(complaint.area).trim().toLowerCase()
+      ) {
+        return sendError(res, 'Officer area does not match complaint area', 400);
+      }
 
-    if (
-      officer.category &&
-      complaint.category &&
-      String(officer.category).trim().toLowerCase() !== String(complaint.category).trim().toLowerCase()
-    ) {
-      return sendError(res, 'Officer category does not match complaint category', 400);
+      const officerCategory = officer.category || officer.field;
+      if (
+        officerCategory &&
+        complaint.category &&
+        normalizeComparableCategory(officerCategory) !== normalizeComparableCategory(complaint.category)
+      ) {
+        return sendError(res, 'Officer category does not match complaint category', 400);
+      }
     }
 
     complaint.assignedOfficerId = officerId;
@@ -583,7 +653,7 @@ export async function trackComplaintPublic(req, res) {
 
 export async function updateComplaintStatus(req, res) {
   try {
-    const { complaintId, status, reason } = req.body;
+    const { complaintId, status, reason, resolutionNote } = req.body;
     if (!complaintId || !status) {
       return sendError(res, 'Complaint ID and status are required', 400);
     }
@@ -598,7 +668,7 @@ export async function updateComplaintStatus(req, res) {
     }
 
     const user = req.user;
-    const isAdmin = user?.role === 'Admin';
+    const isAdmin = isAdminRole(user?.role);
 
     if (!isAdmin) {
       if (!complaint.assignedOfficerId || Number(complaint.assignedOfficerId) !== Number(user?.id)) {
@@ -607,6 +677,17 @@ export async function updateComplaintStatus(req, res) {
 
       if (status === 'accepted' || status === 'rejected') {
         return sendError(res, 'Only admin can accept or reject complaints', 403);
+      }
+
+      const allowedOfficerTransitions = {
+        assigned: new Set(['in-progress']),
+        'in-progress': new Set(['resolved']),
+        resolved: new Set(['resolved']),
+      };
+
+      const allowedNextStatuses = allowedOfficerTransitions[complaint.status] || new Set();
+      if (!allowedNextStatuses.has(status)) {
+        return sendError(res, `Officer cannot change status from ${complaint.status} to ${status}`, 400);
       }
     }
 
@@ -619,8 +700,24 @@ export async function updateComplaintStatus(req, res) {
       complaint.rejectionReason = null;
     }
 
+    if (status === 'resolved') {
+      const note = String(resolutionNote || '').trim();
+      if (!isAdmin && !note) {
+        return sendError(res, 'Resolution note is required to resolve a complaint', 400);
+      }
+
+      if (note) {
+        complaint.resolutionNote = note;
+      }
+      if (req.file) {
+        complaint.resolutionImageUrl = `/uploads/complaints/${req.file.filename}`;
+      }
+    }
+
     const previousStatus = complaint.status;
-    complaint.status = status;
+    complaint.status = status === 'resolved' || complaint.resolutionNote || complaint.resolutionImageUrl
+      ? 'resolved'
+      : status;
     await complaint.save();
 
     if (status !== previousStatus) {
@@ -653,7 +750,7 @@ export async function updateComplaintStatus(req, res) {
       }
     }
 
-    const citizen = await User.findByPk(complaint.userId, { attributes: ['id', 'name', 'email'] });
+    const citizen = await User.findByPk(complaint.userId, { attributes: ['id', 'name', 'email', 'phone'] });
     const officer = complaint.assignedOfficerId
       ? await User.findByPk(complaint.assignedOfficerId, { attributes: ['id', 'name', 'email', 'phone', 'field'] })
       : null;

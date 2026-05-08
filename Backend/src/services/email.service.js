@@ -96,6 +96,62 @@ export const sendComplaintRegistrationEmail = async ({ to, name, complaintId, co
   });
 };
 
+export const sendAdminNewComplaintEmail = async ({
+  to,
+  adminName,
+  citizenName,
+  citizenEmail,
+  citizenPhone,
+  complaintId,
+  complaintDate,
+  category,
+  area,
+  priority,
+  location,
+}) => {
+  const subject = `New JanSamadhan Complaint: ${complaintId}`;
+  const citizenContact = [citizenEmail, citizenPhone].filter(Boolean).join(' / ') || 'Not provided';
+  const text = `Dear ${adminName || 'Admin'},
+
+A new complaint has been registered on JanSamadhan.
+
+Complaint Reference: ${complaintId}
+Citizen: ${citizenName || 'Citizen'}
+Contact: ${citizenContact}
+Area: ${area || 'Not provided'}
+Category: ${category || 'Not provided'}
+Priority: ${priority || 'Not provided'}
+Location: ${location || 'Not provided'}
+Date: ${complaintDate}
+
+Please review it from the admin dashboard.`;
+
+  const html = `<div style="font-family: Arial, sans-serif; line-height: 1.5;">
+    <h2>New Complaint Registered</h2>
+    <p>Dear <b>${adminName || 'Admin'}</b>,</p>
+    <p>A new complaint has been registered on JanSamadhan.</p>
+    <ul>
+      <li><b>Complaint Reference:</b> ${complaintId}</li>
+      <li><b>Citizen:</b> ${citizenName || 'Citizen'}</li>
+      <li><b>Contact:</b> ${citizenContact}</li>
+      <li><b>Area:</b> ${area || 'Not provided'}</li>
+      <li><b>Category:</b> ${category || 'Not provided'}</li>
+      <li><b>Priority:</b> ${priority || 'Not provided'}</li>
+      <li><b>Location:</b> ${location || 'Not provided'}</li>
+      <li><b>Date:</b> ${complaintDate}</li>
+    </ul>
+    <p>Please review it from the admin dashboard.</p>
+  </div>`;
+
+  return sendMailSafe({
+    to,
+    subject,
+    text,
+    html,
+    context: 'admin-new-complaint',
+  });
+};
+
 export const sendComplaintStatusUpdateEmail = async ({ to, name, complaintId, status, rejectionReason }) => {
   const humanStatus = String(status || '').replace('-', ' ');
   const reasonLine = rejectionReason ? `\nReason: ${rejectionReason}` : '';

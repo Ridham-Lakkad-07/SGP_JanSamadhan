@@ -77,6 +77,8 @@ export const initializeDatabase = async () => {
     await ensureColumn('longitude');
     await ensureColumn('area');
     await ensureColumn('rejectionReason');
+    await ensureColumn('resolutionNote');
+    await ensureColumn('resolutionImageUrl');
     await ensureColumn('assignedOfficerId');
   }
 };
@@ -123,9 +125,9 @@ export const ensureDefaultOfficer = async () => {
       name: env.defaultOfficer.name || existingUser.name,
       password: hashedPassword,
       role: 'FieldWorker',
-      field: env.defaultOfficer.field || existingUser.field,
-      area: env.defaultOfficer.area || existingUser.area,
-      category: env.defaultOfficer.category || existingUser.category,
+      field: env.defaultOfficer.field || null,
+      area: env.defaultOfficer.area || null,
+      category: env.defaultOfficer.category || null,
       is_verified: true,
     });
     return;
@@ -136,9 +138,9 @@ export const ensureDefaultOfficer = async () => {
     email: env.defaultOfficer.email,
     password: hashedPassword,
     role: 'FieldWorker',
-    field: env.defaultOfficer.field,
-    area: env.defaultOfficer.area,
-    category: env.defaultOfficer.category,
+    field: env.defaultOfficer.field || null,
+    area: env.defaultOfficer.area || null,
+    category: env.defaultOfficer.category || null,
     is_verified: true,
   });
 };

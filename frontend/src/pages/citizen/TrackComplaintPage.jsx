@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { PageContainer } from '../../components/common/PageContainer';
 import { StatusTimeline } from '../../components/common/StatusTimeline';
+import { ImagePreviewModal } from '../../components/common/ImagePreviewModal';
 import { complaintApi } from '../../services/api/complaintApi';
+import { resolveAssetUrl } from '../../utils/assetUrl';
 
 const WORKFLOW_ORDER = ['pending', 'accepted', 'assigned', 'in-progress', 'resolved'];
 
@@ -38,11 +40,32 @@ const buildTimelineSteps = (status, createdAt, updatedAt) => {
   }));
 };
 
+const normalizeComplaintIdentifier = (value) => String(value || '').trim().toUpperCase();
+
+const matchesComplaintIdentifier = (complaint, identifier) => {
+  const normalizedIdentifier = normalizeComplaintIdentifier(identifier);
+  if (!normalizedIdentifier) return false;
+
+  return [
+    complaint?.id,
+    complaint?.referenceId,
+  ].some((value) => normalizeComplaintIdentifier(value) === normalizedIdentifier);
+};
+
+const getDisplayStatus = (complaint) => {
+  if (complaint?.resolutionNote || complaint?.resolutionImageUrl) {
+    return 'resolved';
+  }
+
+  return complaint?.status || 'pending';
+};
+
 export function TrackComplaintPage() {
   const [complaintId, setComplaintId] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [complaint, setComplaint] = useState(null);
+  const [selectedImage, setSelectedImage] = useState(null);
 
   const handleTrack = async (e) => {
     e.preventDefault();
@@ -58,17 +81,25 @@ export function TrackComplaintPage() {
     setIsSubmitting(true);
 
     try {
-      const response = await complaintApi.getComplaintById(trimmedComplaintId);
-      setComplaint(response?.complaint ?? null);
+      const response = await complaintApi.getMyComplaints();
+      const complaintItems = response?.items ?? [];
+      const matchedComplaint = complaintItems.find((item) => matchesComplaintIdentifier(item, trimmedComplaintId));
+
+      if (!matchedComplaint) {
+        setError('No complaint found in your account for this ID or reference number.');
+        return;
+      }
+
+      setComplaint(matchedComplaint);
     } catch (err) {
-      setError(err?.message || 'Complaint not found.');
+      setError(err?.message || 'Unable to track complaint right now.');
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const steps = complaint
-    ? buildTimelineSteps(complaint.status, complaint.createdAt, complaint.updatedAt)
+    ? buildTimelineSteps(getDisplayStatus(complaint), complaint.createdAt, complaint.updatedAt)
     : [];
 
   return (
@@ -104,11 +135,11 @@ export function TrackComplaintPage() {
               </p>
               <p>
                 <span className="font-semibold text-slate-800">Current Status:</span>{' '}
-                <span className="text-slate-600">{complaint.status}</span>
+                <span className="capitalize text-slate-600">{String(getDisplayStatus(complaint)).replace('-', ' ')}</span>
               </p>
               <p>
                 <span className="font-semibold text-slate-800">Progress:</span>{' '}
-                <span className="text-slate-600">{complaint.progress?.percent ?? 0}%</span>
+                <span className="text-slate-600">{getDisplayStatus(complaint) === 'resolved' ? 100 : complaint.progress?.percent ?? 0}%</span>
               </p>
               <p>
                 <span className="font-semibold text-slate-800">Assigned Officer:</span>{' '}
@@ -122,10 +153,37 @@ export function TrackComplaintPage() {
                 </p>
               )}
             </div>
+            {(complaint.resolutionNote || complaint.resolutionImageUrl) && (
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4">
+                <p className="text-sm font-semibold text-emerald-900">Resolution Details</p>
+                {complaint.resolutionNote ? (
+                  <p className="mt-2 whitespace-pre-line text-sm leading-6 text-emerald-900">{complaint.resolutionNote}</p>
+                ) : null}
+                {complaint.resolutionImageUrl ? (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedImage(resolveAssetUrl(complaint.resolutionImageUrl))}
+                    className="mt-3 overflow-hidden rounded-lg border border-emerald-200 bg-white"
+                  >
+                    <img
+                      src={resolveAssetUrl(complaint.resolutionImageUrl)}
+                      alt="Resolution proof"
+                      className="h-44 w-full object-cover"
+                    />
+                  </button>
+                ) : null}
+              </div>
+            )}
             <StatusTimeline steps={steps} />
           </div>
         )}
       </div>
+
+      <ImagePreviewModal
+        imageUrl={selectedImage}
+        altText="Resolution proof"
+        onClose={() => setSelectedImage(null)}
+      />
     </PageContainer>
   );
 }

@@ -4,6 +4,8 @@ import { PageContainer } from '../../components/common/PageContainer';
 import { StatusTimeline } from '../../components/common/StatusTimeline';
 import { complaintApi } from '../../services/api/complaintApi';
 import { Spinner } from '../../components/common/Spinner';
+import { ImagePreviewModal } from '../../components/common/ImagePreviewModal';
+import { resolveAssetUrl } from '../../utils/assetUrl';
 
 const WORKFLOW_ORDER = ['pending', 'accepted', 'assigned', 'in-progress', 'resolved'];
 
@@ -20,6 +22,16 @@ const formatDate = (value) => {
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return '';
   return parsed.toLocaleString();
+};
+
+const formatStatus = (status) => String(status || '-').replace('-', ' ');
+
+const getDisplayStatus = (complaint) => {
+  if (complaint?.resolutionNote || complaint?.resolutionImageUrl) {
+    return 'resolved';
+  }
+
+  return complaint?.status || 'pending';
 };
 
 const buildTimelineSteps = (status, createdAt, updatedAt) => {
@@ -58,6 +70,7 @@ export function ComplaintTrackingPage() {
   const [complaint, setComplaint] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
+  const [selectedImage, setSelectedImage] = useState(null);
 
   useEffect(() => {
     const fetchComplaint = async () => {
@@ -80,7 +93,7 @@ export function ComplaintTrackingPage() {
 
   const steps = useMemo(() => {
     if (!complaint) return [];
-    return buildTimelineSteps(complaint.status, complaint.createdAt, complaint.updatedAt);
+    return buildTimelineSteps(getDisplayStatus(complaint), complaint.createdAt, complaint.updatedAt);
   }, [complaint]);
 
   return (
@@ -96,20 +109,47 @@ export function ComplaintTrackingPage() {
           <>
             <div className="grid gap-2 text-sm text-slate-700 sm:grid-cols-2">
               <p><span className="font-semibold">Reference ID:</span> {complaint.referenceId || complaint.id}</p>
-              <p><span className="font-semibold">Status:</span> {complaint.status}</p>
+              <p><span className="font-semibold">Status:</span> <span className="capitalize">{formatStatus(getDisplayStatus(complaint))}</span></p>
               <p><span className="font-semibold">Category:</span> {complaint.category || '-'}</p>
               <p><span className="font-semibold">Location:</span> {complaint.location || '-'}</p>
-              <p><span className="font-semibold">Task Progress:</span> {complaint.progress?.percent ?? 0}%</p>
+              <p><span className="font-semibold">Task Progress:</span> {getDisplayStatus(complaint) === 'resolved' ? 100 : complaint.progress?.percent ?? 0}%</p>
               <p><span className="font-semibold">Assigned Officer:</span> {complaint.assignedOfficer?.name || 'Not assigned yet'}</p>
               {complaint.rejectionReason ? (
                 <p className="sm:col-span-2 text-red-700"><span className="font-semibold">Rejection Reason:</span> {complaint.rejectionReason}</p>
               ) : null}
             </div>
 
+            {(complaint.resolutionNote || complaint.resolutionImageUrl) ? (
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4">
+                <p className="text-sm font-semibold text-emerald-900">Resolution Details</p>
+                {complaint.resolutionNote ? (
+                  <p className="mt-2 whitespace-pre-line text-sm leading-6 text-emerald-900">{complaint.resolutionNote}</p>
+                ) : null}
+                {complaint.resolutionImageUrl ? (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedImage(resolveAssetUrl(complaint.resolutionImageUrl))}
+                    className="mt-3 overflow-hidden rounded-lg border border-emerald-200 bg-white"
+                  >
+                    <img
+                      src={resolveAssetUrl(complaint.resolutionImageUrl)}
+                      alt="Resolution proof"
+                      className="h-44 w-full object-cover"
+                    />
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+
             <StatusTimeline steps={steps} />
           </>
         )}
       </div>
+      <ImagePreviewModal
+        imageUrl={selectedImage}
+        altText="Resolution proof"
+        onClose={() => setSelectedImage(null)}
+      />
     </PageContainer>
   );
 }

@@ -9,6 +9,7 @@ import { SelectInput } from '../../components/common/SelectInput';
 import { Button } from '../../components/common/Button';
 import { complaintApi } from '../../services/api/complaintApi';
 import { ROUTES } from '../../constants/routes';
+import { COMPLAINT_CATEGORIES, SERVICE_AREAS } from '../../constants/serviceOptions';
 import { MapContainer, TileLayer, Marker, useMapEvents, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 
@@ -197,11 +198,11 @@ export function RegisterComplaintPage() {
               })}
             >
               <option value="">Select category</option>
-              <option value="water-supply">Water Supply</option>
-              <option value="electricity">Electricity</option>
-              <option value="road-maintenance">Road Maintenance</option>
-              <option value="sanitation">Sanitation</option>
-              <option value="public-safety">Public Safety</option>
+              {COMPLAINT_CATEGORIES.map((category) => (
+                <option key={category} value={category}>
+                  {category}
+                </option>
+              ))}
             </SelectInput>
           </FormField>
 
@@ -213,11 +214,11 @@ export function RegisterComplaintPage() {
               })}
             >
               <option value="">Select area</option>
-              <option value="North Zone">North Zone</option>
-              <option value="South Zone">South Zone</option>
-              <option value="East Zone">East Zone</option>
-              <option value="West Zone">West Zone</option>
-              <option value="Central Zone">Central Zone</option>
+              {SERVICE_AREAS.map((area) => (
+                <option key={area} value={area}>
+                  {area}
+                </option>
+              ))}
             </SelectInput>
           </FormField>
 

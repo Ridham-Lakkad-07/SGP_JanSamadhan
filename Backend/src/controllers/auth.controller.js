@@ -281,7 +281,7 @@ export const registerInvitedOfficer = asyncHandler(async (req, res) => {
     role: 'FieldWorker',
     field: invitation.field,
     area: invitation.area,
-    category: invitation.category,
+    category: invitation.category || invitation.field,
     is_verified: true,
   });
 

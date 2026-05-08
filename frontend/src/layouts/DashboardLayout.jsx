@@ -20,6 +20,8 @@ const adminLinks = [
 
 const officerLinks = [
   { to: ROUTES.OFFICER_DASHBOARD, label: 'Dashboard' },
+  { to: ROUTES.OFFICER_COMPLAINTS, label: 'Complaint Details' },
+  { to: ROUTES.OFFICER_PROFILE, label: 'Profile' },
 ];
 
 export function DashboardLayout({ children }) {

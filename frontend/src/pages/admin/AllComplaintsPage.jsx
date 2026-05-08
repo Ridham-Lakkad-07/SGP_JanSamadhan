@@ -5,6 +5,8 @@ import { SelectInput } from '../../components/common/SelectInput';
 import { TextInput } from '../../components/common/TextInput';
 import { complaintApi } from '../../services/api/complaintApi';
 import { ImagePreviewModal } from '../../components/common/ImagePreviewModal';
+import { formatCategoryLabel } from '../../constants/serviceOptions';
+import { resolveAssetUrl } from '../../utils/assetUrl';
 
 const DEFAULT_PAGINATION = {
   totalItems: 0,
@@ -34,12 +36,55 @@ function normalizePagination(payload) {
   };
 }
 
+const isComplaintResolved = (item) =>
+  item?.status === 'resolved' || Boolean(item?.resolutionNote || item?.resolutionImageUrl);
+
+const renderAdminActions = ({ item, updatingId, updateStatus }) => {
+  if (isComplaintResolved(item)) {
+    return (
+      <span className="inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+        Resolution Accepted
+      </span>
+    );
+  }
+
+  if (item.status === 'rejected') {
+    return (
+      <span className="inline-flex rounded-full border border-red-200 bg-red-50 px-3 py-1 text-xs font-semibold text-red-700">
+        Rejected
+      </span>
+    );
+  }
+
+  return (
+    <div className="flex gap-2">
+      <button
+        type="button"
+        className="rounded-md border border-emerald-200 px-3 py-1 text-xs font-medium text-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+        onClick={() => updateStatus(item.id, 'accepted')}
+        disabled={updatingId === item.id || item.status === 'accepted'}
+      >
+        {updatingId === item.id ? 'Updating...' : 'Accept'}
+      </button>
+      <button
+        type="button"
+        className="rounded-md border border-red-200 px-3 py-1 text-xs font-medium text-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+        onClick={() => updateStatus(item.id, 'rejected')}
+        disabled={updatingId === item.id}
+      >
+        {updatingId === item.id ? 'Updating...' : 'Reject'}
+      </button>
+    </div>
+  );
+};
+
 export function AllComplaintsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [items, setItems] = useState([]);
   const [pagination, setPagination] = useState(DEFAULT_PAGINATION);
   const [actionMessage, setActionMessage] = useState('');
   const [actionError, setActionError] = useState('');
+  const [fetchError, setFetchError] = useState('');
   const [updatingId, setUpdatingId] = useState(null);
   const [statusFilter, setStatusFilter] = useState('all');
   const [search, setSearch] = useState('');
@@ -66,7 +111,7 @@ export function AllComplaintsPage() {
     const fetchData = async () => {
       try {
         setIsLoading(true);
-        setActionError('');
+        setFetchError('');
 
         const response = await complaintApi.getAllComplaints({
           status: statusFilter,
@@ -89,6 +134,7 @@ export function AllComplaintsPage() {
       } catch (error) {
         if (isMounted) {
           setActionError(error?.message || 'Failed to load complaints.');
+          setFetchError(error?.message || 'Failed to load complaints.');
           setItems([]);
           setPagination(DEFAULT_PAGINATION);
         }
@@ -149,11 +195,7 @@ export function AllComplaintsPage() {
     }
   };
 
-  const resolveImageUrl = (imageUrl) => {
-    if (!imageUrl) return null;
-    if (/^https?:\/\//i.test(imageUrl)) return imageUrl;
-    return imageUrl;
-  };
+  const resolveImageUrl = resolveAssetUrl;
 
   const resolvedCurrentPage = pagination.currentPage || currentPage;
   const resolvedTotalPages = pagination.totalPages || 1;
@@ -191,6 +233,15 @@ export function AllComplaintsPage() {
           <div className="flex justify-center p-10">
             <Spinner />
           </div>
+        ) : fetchError ? (
+          <div className="rounded-lg border border-red-200 bg-red-50 p-5 text-sm text-red-700">
+            <p className="font-semibold">Unable to load complaints</p>
+            <p className="mt-1">
+              {fetchError === 'Forbidden'
+                ? 'Your current session does not have admin permission. Please log out and sign in with an admin account.'
+                : fetchError}
+            </p>
+          </div>
         ) : items.length === 0 ? (
           <div className="p-8 text-sm text-slate-600">No complaints found for selected filters.</div>
         ) : (
@@ -209,44 +260,45 @@ export function AllComplaintsPage() {
                   </div>
 
                   <div className="mt-3 space-y-1.5 text-xs text-slate-700">
-                    <p><span className="font-semibold">Category:</span> {item.category || '-'}</p>
+                    <p><span className="font-semibold">Category:</span> {formatCategoryLabel(item.category)}</p>
+                    <p><span className="font-semibold">Area:</span> {item.area || '-'}</p>
                     <p><span className="font-semibold">Location:</span> {item.location || '-'}</p>
                     <p><span className="font-semibold">Description:</span> {item.description || '-'}</p>
                     {item.rejectionReason ? (
                       <p className="text-red-700"><span className="font-semibold">Rejection Reason:</span> {item.rejectionReason}</p>
                     ) : null}
+                    {item.resolutionNote ? (
+                      <p className="text-emerald-700"><span className="font-semibold">Resolution:</span> {item.resolutionNote}</p>
+                    ) : null}
                   </div>
 
                   <div className="mt-3">
-                    {item.imageUrl ? (
-                      <img
-                        src={resolveImageUrl(item.imageUrl)}
-                        alt={`Complaint ${item.id}`}
-                        className="h-28 w-full cursor-zoom-in rounded border border-slate-200 object-cover"
-                        onClick={() => setSelectedImage(resolveImageUrl(item.imageUrl))}
-                      />
+                    {item.imageUrl || item.resolutionImageUrl ? (
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        {item.imageUrl ? (
+                          <img
+                            src={resolveImageUrl(item.imageUrl)}
+                            alt={`Complaint ${item.id}`}
+                            className="h-28 w-full cursor-zoom-in rounded border border-slate-200 object-cover"
+                            onClick={() => setSelectedImage(resolveImageUrl(item.imageUrl))}
+                          />
+                        ) : null}
+                        {item.resolutionImageUrl ? (
+                          <img
+                            src={resolveImageUrl(item.resolutionImageUrl)}
+                            alt={`Resolution proof ${item.id}`}
+                            className="h-28 w-full cursor-zoom-in rounded border border-emerald-200 object-cover"
+                            onClick={() => setSelectedImage(resolveImageUrl(item.resolutionImageUrl))}
+                          />
+                        ) : null}
+                      </div>
                     ) : (
                       <span className="text-xs text-slate-500">No image</span>
                     )}
                   </div>
 
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      className="rounded-md border border-emerald-200 px-3 py-1 text-xs font-medium text-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
-                      onClick={() => updateStatus(item.id, 'accepted')}
-                      disabled={updatingId === item.id || item.status === 'accepted'}
-                    >
-                      {updatingId === item.id ? 'Updating...' : 'Accept'}
-                    </button>
-                    <button
-                      type="button"
-                      className="rounded-md border border-red-200 px-3 py-1 text-xs font-medium text-red-700 disabled:cursor-not-allowed disabled:opacity-50"
-                      onClick={() => updateStatus(item.id, 'rejected')}
-                      disabled={updatingId === item.id || item.status === 'rejected'}
-                    >
-                      {updatingId === item.id ? 'Updating...' : 'Reject'}
-                    </button>
+                  <div className="mt-4">
+                    {renderAdminActions({ item, updatingId, updateStatus })}
                   </div>
                 </article>
               ))}
@@ -259,6 +311,7 @@ export function AllComplaintsPage() {
                     <th className="px-4 py-3">ID</th>
                     <th className="px-4 py-3">Citizen</th>
                     <th className="px-4 py-3">Category</th>
+                    <th className="px-4 py-3">Area</th>
                     <th className="px-4 py-3">Details</th>
                     <th className="px-4 py-3">Image</th>
                     <th className="px-4 py-3">Status</th>
@@ -270,7 +323,8 @@ export function AllComplaintsPage() {
                     <tr key={item.id} className="border-t border-slate-100">
                       <td className="px-4 py-3">{item.id}</td>
                       <td className="px-4 py-3">{item.citizen || '-'}</td>
-                      <td className="px-4 py-3">{item.category || '-'}</td>
+                      <td className="px-4 py-3">{formatCategoryLabel(item.category)}</td>
+                      <td className="px-4 py-3">{item.area || '-'}</td>
                       <td className="px-4 py-3">
                         <div className="space-y-1">
                           <p className="text-xs text-slate-700"><span className="font-semibold">Location:</span> {item.location || '-'}</p>
@@ -278,40 +332,37 @@ export function AllComplaintsPage() {
                           {item.rejectionReason ? (
                             <p className="text-xs text-red-700"><span className="font-semibold">Rejection Reason:</span> {item.rejectionReason}</p>
                           ) : null}
+                          {item.resolutionNote ? (
+                            <p className="text-xs text-emerald-700"><span className="font-semibold">Resolution:</span> {item.resolutionNote}</p>
+                          ) : null}
                         </div>
                       </td>
                       <td className="px-4 py-3">
-                        {item.imageUrl ? (
-                          <img
-                            src={resolveImageUrl(item.imageUrl)}
-                            alt={`Complaint ${item.id}`}
-                            className="h-16 w-24 cursor-zoom-in rounded border border-slate-200 object-cover"
-                            onClick={() => setSelectedImage(resolveImageUrl(item.imageUrl))}
-                          />
-                        ) : (
-                          <span className="text-xs text-slate-500">No image</span>
-                        )}
+                        <div className="flex flex-wrap gap-2">
+                          {item.imageUrl ? (
+                            <img
+                              src={resolveImageUrl(item.imageUrl)}
+                              alt={`Complaint ${item.id}`}
+                              className="h-16 w-24 cursor-zoom-in rounded border border-slate-200 object-cover"
+                              onClick={() => setSelectedImage(resolveImageUrl(item.imageUrl))}
+                            />
+                          ) : null}
+                          {item.resolutionImageUrl ? (
+                            <img
+                              src={resolveImageUrl(item.resolutionImageUrl)}
+                              alt={`Resolution proof ${item.id}`}
+                              className="h-16 w-24 cursor-zoom-in rounded border border-emerald-200 object-cover"
+                              onClick={() => setSelectedImage(resolveImageUrl(item.resolutionImageUrl))}
+                            />
+                          ) : null}
+                          {!item.imageUrl && !item.resolutionImageUrl ? (
+                            <span className="text-xs text-slate-500">No image</span>
+                          ) : null}
+                        </div>
                       </td>
                       <td className="px-4 py-3">{item.status || '-'}</td>
                       <td className="px-4 py-3">
-                        <div className="flex gap-2">
-                          <button
-                            type="button"
-                            className="rounded-md border border-emerald-200 px-3 py-1 text-xs font-medium text-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
-                            onClick={() => updateStatus(item.id, 'accepted')}
-                            disabled={updatingId === item.id || item.status === 'accepted'}
-                          >
-                            {updatingId === item.id ? 'Updating...' : 'Accept'}
-                          </button>
-                          <button
-                            type="button"
-                            className="rounded-md border border-red-200 px-3 py-1 text-xs font-medium text-red-700 disabled:cursor-not-allowed disabled:opacity-50"
-                            onClick={() => updateStatus(item.id, 'rejected')}
-                            disabled={updatingId === item.id || item.status === 'rejected'}
-                          >
-                            {updatingId === item.id ? 'Updating...' : 'Reject'}
-                          </button>
-                        </div>
+                        {renderAdminActions({ item, updatingId, updateStatus })}
                       </td>
                     </tr>
                   ))}
@@ -345,7 +396,7 @@ export function AllComplaintsPage() {
       </div>
 
       {actionMessage ? <p className="mt-4 text-sm text-emerald-700">{actionMessage}</p> : null}
-      {actionError ? <p className="mt-4 text-sm text-red-600">{actionError}</p> : null}
+      {actionError && !fetchError ? <p className="mt-4 text-sm text-red-600">{actionError}</p> : null}
 
       <ImagePreviewModal
         imageUrl={selectedImage}

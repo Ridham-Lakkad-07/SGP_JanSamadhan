@@ -4,6 +4,9 @@ import { Link } from 'react-router-dom';
 import { complaintApi } from '../../services/api/complaintApi';
 import { ROUTES } from '../../constants/routes';
 import { Spinner } from '../../components/common/Spinner';
+import { formatCategoryLabel } from '../../constants/serviceOptions';
+
+const formatStatus = (status) => String(status || '-').replace('-', ' ');
 
 export function CitizenLandingPage() {
   const [isLoading, setIsLoading] = useState(true);
@@ -102,6 +105,7 @@ export function CitizenLandingPage() {
                   <th className="px-4 py-3">Category</th>
                   <th className="px-4 py-3">Status</th>
                   <th className="px-4 py-3">Progress</th>
+                  <th className="px-4 py-3">Resolution</th>
                   <th className="px-4 py-3">Assigned Officer</th>
                   <th className="px-4 py-3">View</th>
                 </tr>
@@ -111,13 +115,22 @@ export function CitizenLandingPage() {
                   <tr key={item.id} className="border-t border-slate-200">
                     <td className="px-4 py-3 font-medium text-slate-900">{item.referenceId || item.id}</td>
                     <td className="px-4 py-3">{item.createdAt ? new Date(item.createdAt).toLocaleDateString() : '-'}</td>
-                    <td className="px-4 py-3">{item.category || '-'}</td>
-                    <td className="px-4 py-3 capitalize">{item.status || '-'}</td>
+                    <td className="px-4 py-3">{formatCategoryLabel(item.category)}</td>
+                    <td className="px-4 py-3 capitalize">{formatStatus(item.status)}</td>
                     <td className="px-4 py-3">{item.progress?.percent ?? 0}%</td>
+                    <td className="px-4 py-3">
+                      {item.resolutionNote ? (
+                        <span className="inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
+                          Available
+                        </span>
+                      ) : (
+                        <span className="text-xs text-slate-500">Pending</span>
+                      )}
+                    </td>
                     <td className="px-4 py-3">{item.assignedOfficer?.name || 'Pending Assignment'}</td>
                     <td className="px-4 py-3">
                       <Link
-                        to={ROUTES.TRACK_COMPLAINT.replace(':complaintId', encodeURIComponent(item.id))}
+                        to={ROUTES.CITIZEN_COMPLAINT_DETAILS.replace(':complaintId', encodeURIComponent(item.referenceId || item.id))}
                         className="text-sky-700 hover:text-sky-900"
                       >
                         Details

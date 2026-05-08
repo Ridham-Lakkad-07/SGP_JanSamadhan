@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Spinner } from '../../components/common/Spinner';
 import { complaintApi } from '../../services/api/complaintApi';
-import { useAuth } from '../../hooks/useAuth';
 import { Button } from '../../components/common/Button';
 import { useNavigate } from 'react-router-dom';
 import { ROUTES } from '../../constants/routes';
+import { PageContainer } from '../../components/common/PageContainer';
+import { formatCategoryLabel } from '../../constants/serviceOptions';
 
 export function OfficerDashboardPage() {
-  const { authUser, logout } = useAuth();
   const navigate = useNavigate();
   const [complaints, setComplaints] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -64,10 +64,20 @@ export function OfficerDashboardPage() {
     });
   }, [complaints, selectedYear]);
 
-  const handleLogout = () => {
-    logout();
-    navigate(ROUTES.OFFICER_LOGIN);
-  };
+  const workSummary = useMemo(() => {
+    const counts = filteredComplaints.reduce((acc, item) => {
+      const status = item.status || 'unknown';
+      acc[status] = (acc[status] || 0) + 1;
+      return acc;
+    }, {});
+
+    return {
+      totalAssigned: filteredComplaints.length,
+      pendingStart: counts.assigned || 0,
+      inProgress: counts['in-progress'] || 0,
+      resolved: counts.resolved || 0,
+    };
+  }, [filteredComplaints]);
 
   const openComplaintDetails = (complaint) => {
     const complaintIdentifier = complaint?.referenceId || complaint?.id;
@@ -77,41 +87,8 @@ export function OfficerDashboardPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-100">
-      <div className="h-2 bg-amber-500" />
-
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4">
-          <div className="flex items-center gap-3">
-            <img src="/assets/logo-1.svg" alt="logo" className="h-12 w-12 rounded-full border border-slate-200" />
-            <div>
-              <p className="text-3xl font-semibold text-slate-800">Jan Samadhan</p>
-              <p className="text-sm text-slate-500">Officer Grievance Dashboard</p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-4">
-            <div className="text-right">
-              <p className="text-sm font-semibold uppercase text-slate-700">{authUser?.name || 'Officer User'}</p>
-              <p className="text-xs text-slate-500">Last Login: {new Date().toLocaleString()}</p>
-            </div>
-            <button
-              onClick={handleLogout}
-              className="rounded-lg bg-amber-500 px-6 py-2 text-sm font-semibold text-slate-900 transition hover:bg-amber-400"
-            >
-              Log Out
-            </button>
-          </div>
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-7xl px-4 py-10">
-        <section className="py-6 text-center">
-          <h1 className="text-5xl font-extrabold tracking-tight text-slate-900">Officer Complaint Workbench</h1>
-          <div className="mx-auto mt-3 h-1 w-24 rounded bg-amber-400" />
-        </section>
-
-        <section className="mt-8 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+    <PageContainer title="Officer Complaint Workbench" description="Assigned complaints and field resolution status.">
+        <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <h2 className="text-4xl font-bold text-slate-900">Assigned Complaints</h2>
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -125,8 +102,39 @@ export function OfficerDashboardPage() {
                   <option key={year} value={year}>{year}</option>
                 ))}
               </select>
-              <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-slate-700">
-                Review your assigned tasks, inspect citizen evidence, and update the case when resolved.
+              <Button
+                variant="secondary"
+                className="h-10 px-4 py-2 text-sm"
+                onClick={() => navigate(ROUTES.OFFICER_COMPLAINTS)}
+              >
+                Open Complaint Details
+              </Button>
+            </div>
+          </div>
+
+          <div className="mt-4 grid gap-4 rounded-lg border border-sky-100 bg-sky-50 p-4 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-center">
+            <div>
+              <p className="text-sm font-semibold text-sky-950">Field Resolution Desk</p>
+              <p className="mt-1 text-sm text-slate-700">
+                Showing workload for {selectedYear === 'all' ? 'all years' : selectedYear}. Open complaint details to verify evidence and submit resolution proof.
+              </p>
+            </div>
+            <div className="grid gap-2 text-center sm:grid-cols-2 lg:grid-cols-4 xl:min-w-[520px]">
+              <div className="rounded-md bg-white px-3 py-3 shadow-sm">
+                <p className="text-lg font-bold text-sky-900">{workSummary.totalAssigned}</p>
+                <p className="text-[11px] font-semibold uppercase text-slate-500">Total Assigned</p>
+              </div>
+              <div className="rounded-md bg-white px-3 py-3 shadow-sm">
+                <p className="text-lg font-bold text-indigo-700">{workSummary.pendingStart}</p>
+                <p className="text-[11px] font-semibold uppercase text-slate-500">Pending Start</p>
+              </div>
+              <div className="rounded-md bg-white px-3 py-3 shadow-sm">
+                <p className="text-lg font-bold text-amber-700">{workSummary.inProgress}</p>
+                <p className="text-[11px] font-semibold uppercase text-slate-500">In Progress</p>
+              </div>
+              <div className="rounded-md bg-white px-3 py-3 shadow-sm">
+                <p className="text-lg font-bold text-emerald-700">{workSummary.resolved}</p>
+                <p className="text-[11px] font-semibold uppercase text-slate-500">Resolved</p>
               </div>
             </div>
           </div>
@@ -152,7 +160,7 @@ export function OfficerDashboardPage() {
                     <th className="px-4 py-3">Status</th>
                     <th className="px-4 py-3">Progress</th>
                     <th className="px-4 py-3">Citizen</th>
-                    <th className="px-4 py-3">Action</th>
+                    <th className="w-64 px-4 py-3">Action</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -160,7 +168,7 @@ export function OfficerDashboardPage() {
                     <tr key={item.id} className="border-t border-slate-200">
                       <td className="px-4 py-3 font-medium text-slate-900">{item.referenceId || item.id}</td>
                       <td className="px-4 py-3">{item.createdAt ? new Date(item.createdAt).toLocaleDateString() : '-'}</td>
-                      <td className="px-4 py-3">{item.category || '-'}</td>
+                      <td className="px-4 py-3">{formatCategoryLabel(item.category)}</td>
                       <td className="px-4 py-3">
                         <span className="inline-flex rounded-full bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-900">
                           Assigned task
@@ -169,25 +177,25 @@ export function OfficerDashboardPage() {
                       <td className="px-4 py-3 capitalize">{item.status || '-'}</td>
                       <td className="px-4 py-3">{item.progress?.percent ?? 0}%</td>
                       <td className="px-4 py-3">{item.citizen || '-'}</td>
-                      <td className="px-4 py-3">
-                        <div className="flex flex-wrap gap-2">
+                      <td className="w-64 px-4 py-3 align-top">
+                        <div className="grid w-56 grid-cols-2 gap-2">
                           <Button
                             variant="secondary"
-                            className="px-3 py-1 text-xs"
+                            className="h-11 px-3 py-2 text-xs"
                             onClick={() => openComplaintDetails(item)}
                           >
                             View Details
                           </Button>
                           <Button
-                            className="px-3 py-1 text-xs"
+                            className="h-11 px-3 py-2 text-xs"
                             onClick={() => handleStatusUpdate(item.id, 'in-progress')}
                             disabled={item.status === 'in-progress' || item.status === 'resolved'}
                           >
                             Start Task
                           </Button>
                           <Button
-                            className="px-3 py-1 text-xs"
-                            onClick={() => handleStatusUpdate(item.id, 'resolved')}
+                            className="col-span-2 h-11 px-3 py-2 text-xs"
+                            onClick={() => openComplaintDetails(item)}
                             disabled={item.status === 'resolved'}
                           >
                             Mark Resolved
@@ -201,7 +209,6 @@ export function OfficerDashboardPage() {
             )}
           </div>
         </section>
-      </main>
-    </div>
+    </PageContainer>
   );
 }

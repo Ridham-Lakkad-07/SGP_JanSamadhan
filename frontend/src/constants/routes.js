@@ -8,6 +8,7 @@ export const ROUTES = {
   REGISTER_COMPLAINT: '/citizen/register-complaint',
   CITIZEN_PROFILE: '/citizen/profile',
   TRACK_COMPLAINT: '/citizen/track',
+  CITIZEN_COMPLAINT_DETAILS: '/citizen/track/:complaintId',
   FEEDBACK: '/citizen/feedback',
   ADMIN_LOGIN: '/admin/login',
   OFFICER_LOGIN: '/officer/login',
@@ -18,5 +19,7 @@ export const ROUTES = {
   ADMIN_UPDATE_STATUS: '/admin/update-status',
   ADMIN_OFFICERS: '/admin/officers',
   OFFICER_DASHBOARD: '/officer/dashboard',
+  OFFICER_COMPLAINTS: '/officer/complaints',
   OFFICER_COMPLAINT_DETAILS: '/officer/complaints/:complaintId',
+  OFFICER_PROFILE: '/officer/profile',
 };
